@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS GAMES — AI Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #050510;
+  --bg2: #0a0a1f;
+  --bg3: #0f0f2e;
+  --cyan: #00ffff;
+  --magenta: #ff00aa;
+  --gold: #ffd700;
+  --green: #00ff88;
+  --text: #c8d8ff;
+  --dim: #4a5a8a;
+  --panel: rgba(10,10,40,0.9);
+  --border: rgba(0,255,255,0.15);
+  --glow-c: 0 0 20px rgba(0,255,255,0.4);
+  --glow-m: 0 0 20px rgba(255,0,170,0.4);
+  --glow-g: 0 0 20px rgba(0,255,136,0.4);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;overflow-x:hidden;}
+
+/* Scanlines overlay */
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.08) 2px,rgba(0,0,0,0.08) 4px);pointer-events:none;z-index:9999;}
+
+/* Animated bg grid */
+.bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(0,255,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,255,255,0.03) 1px,transparent 1px);background-size:50px 50px;pointer-events:none;z-index:0;}
+.bg-grid::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 50%,rgba(0,10,60,0.8),transparent);}
+
+.screen{position:fixed;inset:0;display:none;flex-direction:column;z-index:1;overflow:hidden;}
+.screen.active{display:flex;}
+
+/* ====== MAIN MENU ====== */
+#menu{align-items:center;justify-content:center;}
+.menu-inner{display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;max-width:900px;padding:40px 20px;}
+.logo{text-align:center;}
+.logo-title{font-family:'Orbitron',monospace;font-size:clamp(2rem,5vw,4rem);font-weight:900;letter-spacing:8px;background:linear-gradient(135deg,var(--cyan),var(--magenta));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;text-shadow:none;animation:pulse 3s ease-in-out infinite;}
+.logo-sub{font-family:'Share Tech Mono',monospace;font-size:0.9rem;letter-spacing:6px;color:var(--dim);margin-top:8px;}
+@keyframes pulse{0%,100%{filter:drop-shadow(0 0 10px rgba(0,255,255,0.3));}50%{filter:drop-shadow(0 0 30px rgba(255,0,170,0.5));}}
+
+.api-panel{width:100%;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px;backdrop-filter:blur(10px);}
+.api-panel label{font-family:'Share Tech Mono',monospace;font-size:0.75rem;letter-spacing:3px;color:var(--cyan);display:block;margin-bottom:8px;}
+.api-row{display:flex;gap:10px;}
+.api-input{flex:1;background:rgba(0,0,0,0.5);border:1px solid var(--border);border-radius:8px;padding:10px 16px;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:0.85rem;outline:none;transition:border-color 0.2s;}
+.api-input:focus{border-color:var(--cyan);box-shadow:var(--glow-c);}
+.api-save{background:linear-gradient(135deg,var(--cyan),#0088ff);border:none;border-radius:8px;padding:10px 20px;color:#000;font-family:'Orbitron',monospace;font-size:0.7rem;font-weight:700;letter-spacing:2px;cursor:pointer;transition:all 0.2s;}
+.api-save:hover{transform:scale(1.05);box-shadow:var(--glow-c);}
+.api-status{font-family:'Share Tech Mono',monospace;font-size:0.75rem;margin-top:8px;color:var(--dim);}
+.api-status.ok{color:var(--green);}
+
+.model-row{display:flex;align-items:center;gap:12px;margin-top:12px;}
+.model-row label{font-family:'Share Tech Mono',monospace;font-size:0.75rem;letter-spacing:2px;color:var(--magenta);white-space:nowrap;}
+.model-select{flex:1;background:rgba(0,0,0,0.5);border:1px solid rgba(255,0,170,0.2);border-radius:8px;padding:8px 12px;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:0.8rem;outline:none;}
+.model-select:focus{border-color:var(--magenta);}
+
+.games-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;width:100%;}
+.game-card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:28px 20px;text-align:center;cursor:pointer;transition:all 0.3s;backdrop-filter:blur(10px);position:relative;overflow:hidden;}
+.game-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity 0.3s;}
+.game-card:nth-child(1)::before{background:radial-gradient(circle at 50% 0%,rgba(0,255,255,0.1),transparent 70%);}
+.game-card:nth-child(2)::before{background:radial-gradient(circle at 50% 0%,rgba(255,0,170,0.1),transparent 70%);}
+.game-card:nth-child(3)::before{background:radial-gradient(circle at 50% 0%,rgba(255,215,0,0.1),transparent 70%);}
+.game-card:hover::before{opacity:1;}
+.game-card:hover{transform:translateY(-4px);border-color:rgba(0,255,255,0.4);box-shadow:var(--glow-c);}
+.game-card:nth-child(2):hover{border-color:rgba(255,0,170,0.4);box-shadow:var(--glow-m);}
+.game-card:nth-child(3):hover{border-color:rgba(255,215,0,0.4);box-shadow:0 0 20px rgba(255,215,0,0.3);}
+.game-icon{font-size:3rem;margin-bottom:12px;display:block;}
+.game-name{font-family:'Orbitron',monospace;font-size:0.9rem;font-weight:700;letter-spacing:3px;margin-bottom:8px;}
+.game-card:nth-child(1) .game-name{color:var(--cyan);}
+.game-card:nth-child(2) .game-name{color:var(--magenta);}
+.game-card:nth-child(3) .game-name{color:var(--gold);}
+.game-desc{font-size:0.85rem;color:var(--dim);line-height:1.5;}
+
+@media(max-width:600px){.games-grid{grid-template-columns:1fr;}.logo-title{font-size:1.8rem;}}
+
+/* ====== GAME SCREEN LAYOUT ====== */
+.game-screen{flex-direction:row;height:100vh;}
+.game-main{flex:1;display:flex;flex-direction:column;min-width:0;}
+.game-header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:rgba(5,5,20,0.95);border-bottom:1px solid var(--border);}
+.back-btn{background:none;border:1px solid var(--border);border-radius:8px;padding:6px 14px;color:var(--cyan);font-family:'Share Tech Mono',monospace;font-size:0.75rem;cursor:pointer;transition:all 0.2s;letter-spacing:2px;}
+.back-btn:hover{background:rgba(0,255,255,0.1);box-shadow:var(--glow-c);}
+.game-title{font-family:'Orbitron',monospace;font-size:1rem;font-weight:700;letter-spacing:4px;}
+.status-bar{margin-left:auto;font-family:'Share Tech Mono',monospace;font-size:0.8rem;color:var(--green);}
+.game-content{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;}
+
+/* ====== AI CHAT SIDEBAR ====== */
+.chat-sidebar{width:320px;min-width:320px;background:rgba(5,5,25,0.98);border-left:1px solid var(--border);display:flex;flex-direction:column;height:100vh;}
+.chat-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+.chat-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),var(--magenta));display:flex;align-items:center;justify-content:center;font-size:1rem;animation:glowAv 2s ease-in-out infinite;}
+@keyframes glowAv{0%,100%{box-shadow:0 0 8px var(--cyan);}50%{box-shadow:0 0 16px var(--magenta);}}
+.chat-ai-name{font-family:'Orbitron',monospace;font-size:0.75rem;letter-spacing:2px;color:var(--cyan);}
+.chat-ai-status{font-size:0.7rem;color:var(--green);font-family:'Share Tech Mono',monospace;}
+.chat-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;}
+.chat-msgs::-webkit-scrollbar{width:4px;}
+.chat-msgs::-webkit-scrollbar-track{background:transparent;}
+.chat-msgs::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.msg{max-width:85%;padding:10px 14px;border-radius:12px;font-size:0.85rem;line-height:1.5;animation:msgIn 0.2s ease;}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+.msg.ai{background:rgba(0,255,255,0.07);border:1px solid rgba(0,255,255,0.15);color:var(--text);align-self:flex-start;border-radius:4px 12px 12px 12px;}
+.msg.user{background:rgba(255,0,170,0.1);border:1px solid rgba(255,0,170,0.2);color:var(--text);align-self:flex-end;border-radius:12px 4px 12px 12px;}
+.msg-sender{font-family:'Share Tech Mono',monospace;font-size:0.65rem;letter-spacing:2px;opacity:0.6;margin-bottom:4px;}
+.msg.ai .msg-sender{color:var(--cyan);}
+.msg.user .msg-sender{color:var(--magenta);}
+.typing{display:none;padding:10px 14px;background:rgba(0,255,255,0.05);border:1px solid rgba(0,255,255,0.1);border-radius:4px 12px 12px 12px;width:fit-content;}
+.typing.show{display:block;}
+.typing-dots{display:flex;gap:4px;align-items:center;}
+.typing-dots span{width:6px;height:6px;border-radius:50%;background:var(--cyan);animation:dot 1.4s infinite;}
+.typing-dots span:nth-child(2){animation-delay:.2s;}
+.typing-dots span:nth-child(3){animation-delay:.4s;}
+@keyframes dot{0%,60%,100%{transform:scale(0.8);opacity:0.4;}30%{transform:scale(1.2);opacity:1;}}
+.chat-input-area{padding:12px;border-top:1px solid var(--border);display:flex;gap:8px;}
+.chat-input{flex:1;background:rgba(0,0,0,0.5);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-family:'Rajdhani',sans-serif;font-size:0.9rem;outline:none;resize:none;max-height:100px;transition:border-color 0.2s;}
+.chat-input:focus{border-color:var(--cyan);}
+.chat-send{background:linear-gradient(135deg,var(--cyan),#0088ff);border:none;border-radius:8px;width:40px;height:40px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1.1rem;transition:all 0.2s;flex-shrink:0;}
+.chat-send:hover{transform:scale(1.1);box-shadow:var(--glow-c);}
+
+/* ====== CHESS ====== */
+.chess-board-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;}
+.chess-info{display:flex;gap:20px;font-family:'Share Tech Mono',monospace;font-size:0.8rem;color:var(--dim);}
+.chess-info span{background:rgba(0,255,255,0.05);border:1px solid var(--border);padding:4px 12px;border-radius:6px;}
+.chess-info span b{color:var(--cyan);}
+.board-container{display:flex;gap:10px;align-items:center;}
+.rank-labels,.file-labels{display:flex;}
+.rank-labels{flex-direction:column;gap:0;}
+.rank-labels span,.file-labels span{width:24px;height:60px;display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;font-size:0.7rem;color:var(--dim);}
+.file-labels{margin-left:24px;}
+.file-labels span{width:60px;height:24px;}
+#chess-board{display:grid;grid-template-columns:repeat(8,60px);grid-template-rows:repeat(8,60px);border:2px solid rgba(0,255,255,0.2);box-shadow:var(--glow-c);}
+.cell{width:60px;height:60px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:all 0.1s;font-size:2rem;user-select:none;}
+.cell.light{background:#1a1a3e;}
+.cell.dark{background:#0d0d28;}
+.cell.selected{background:rgba(0,255,136,0.3)!important;box-shadow:inset 0 0 12px rgba(0,255,136,0.4);}
+.cell.valid-move::after{content:'';position:absolute;width:24px;height:24px;border-radius:50%;background:rgba(0,255,136,0.4);}
+.cell.valid-capture::after{content:'';position:absolute;inset:0;border:3px solid rgba(0,255,136,0.6);box-sizing:border-box;}
+.cell:hover{background:rgba(0,255,255,0.1)!important;}
+.cell.in-check{background:rgba(255,50,50,0.4)!important;}
+.chess-controls{display:flex;gap:10px;margin-top:8px;}
+.ctrl-btn{background:none;border:1px solid var(--border);border-radius:8px;padding:8px 20px;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:0.75rem;cursor:pointer;letter-spacing:2px;transition:all 0.2s;}
+.ctrl-btn:hover{background:rgba(0,255,255,0.1);border-color:var(--cyan);color:var(--cyan);}
+.chess-msg{font-family:'Share Tech Mono',monospace;font-size:0.85rem;color:var(--gold);min-height:20px;text-align:center;}
+
+/* ====== BLACKJACK ====== */
+.bj-table{display:flex;flex-direction:column;gap:24px;width:100%;max-width:640px;}
+.bj-hand-area{text-align:center;}
+.bj-hand-label{font-family:'Share Tech Mono',monospace;font-size:0.7rem;letter-spacing:3px;color:var(--dim);margin-bottom:10px;}
+.bj-hand-label span{color:var(--gold);}
+.bj-cards{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;min-height:110px;}
+.card{width:70px;height:100px;background:#fff;border-radius:8px;display:flex;flex-direction:column;padding:6px;box-shadow:0 4px 12px rgba(0,0,0,0.5);animation:cardSlide 0.3s ease;}
+@keyframes cardSlide{from{opacity:0;transform:translateY(-20px) rotate(-5deg);}to{opacity:1;transform:none;}}
+.card-rank{font-size:1.1rem;font-weight:700;line-height:1;}
+.card-suit{font-size:1.4rem;line-height:1;margin-top:auto;text-align:right;}
+.card.red .card-rank,.card.red .card-suit{color:#cc0000;}
+.card.black .card-rank,.card.black .card-suit{color:#111;}
+.card.back{background:linear-gradient(135deg,#0a0a3e,#1a0a2e);border:2px solid rgba(0,255,255,0.2);}
+.bj-divider{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);}
+.bj-controls{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;}
+.bj-btn{background:none;border:1px solid var(--border);border-radius:10px;padding:12px 28px;font-family:'Orbitron',monospace;font-size:0.75rem;font-weight:700;letter-spacing:2px;cursor:pointer;transition:all 0.2s;}
+.bj-btn.hit{border-color:var(--green);color:var(--green);}
+.bj-btn.hit:hover{background:rgba(0,255,136,0.1);box-shadow:var(--glow-g);}
+.bj-btn.stand{border-color:var(--magenta);color:var(--magenta);}
+.bj-btn.stand:hover{background:rgba(255,0,170,0.1);box-shadow:var(--glow-m);}
+.bj-btn.deal{border-color:var(--cyan);color:var(--cyan);}
+.bj-btn.deal:hover{background:rgba(0,255,255,0.1);box-shadow:var(--glow-c);}
+.bj-btn:disabled{opacity:0.3;cursor:default;}
+.bj-stats{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;}
+.bj-stat{background:rgba(0,0,0,0.4);border:1px solid var(--border);border-radius:8px;padding:8px 20px;text-align:center;}
+.bj-stat-val{font-family:'Orbitron',monospace;font-size:1.2rem;font-weight:700;color:var(--gold);}
+.bj-stat-lbl{font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:var(--dim);letter-spacing:2px;}
+.bj-msg{font-family:'Orbitron',monospace;font-size:1rem;font-weight:700;text-align:center;min-height:28px;color:var(--gold);}
+.bet-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+.chip{background:none;border:2px solid;border-radius:50%;width:50px;height:50px;font-family:'Orbitron',monospace;font-size:0.7rem;font-weight:700;cursor:pointer;transition:all 0.2s;}
+.chip:hover{transform:scale(1.1);}
+.chip:nth-child(1){border-color:#888;color:#888;}
+.chip:nth-child(2){border-color:var(--cyan);color:var(--cyan);}
+.chip:nth-child(3){border-color:var(--magenta);color:var(--magenta);}
+.chip:nth-child(4){border-color:var(--gold);color:var(--gold);}
+
+/* ====== CONNECT FOUR ====== */
+.c4-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;}
+.c4-status{font-family:'Orbitron',monospace;font-size:0.85rem;font-weight:700;letter-spacing:2px;color:var(--gold);min-height:24px;}
+.c4-col-btns{display:flex;gap:6px;}
+.c4-col-btn{width:66px;height:28px;background:none;border:1px solid var(--border);border-radius:6px;cursor:pointer;transition:all 0.2s;font-size:0.8rem;color:var(--text);}
+.c4-col-btn:hover:not(:disabled){background:rgba(0,255,255,0.1);border-color:var(--cyan);}
+.c4-col-btn:disabled{opacity:0.2;cursor:default;}
+#c4-board{display:grid;grid-template-columns:repeat(7,66px);grid-template-rows:repeat(6,66px);gap:0;background:rgba(0,10,60,0.8);border:2px solid rgba(0,255,255,0.2);border-radius:12px;padding:10px;box-shadow:var(--glow-c);}
+.c4-cell{width:66px;height:66px;display:flex;align-items:center;justify-content:center;}
+.disc{width:50px;height:50px;border-radius:50%;transition:all 0.3s;animation:dropIn 0.3s ease;}
+@keyframes dropIn{from{transform:scale(0);}to{transform:scale(1);}}
+.disc.empty{background:rgba(0,0,20,0.8);border:2px solid rgba(0,50,100,0.3);}
+.disc.yellow{background:radial-gradient(circle at 35% 35%,#ffe066,#cc9900);box-shadow:0 0 12px rgba(255,200,0,0.5);}
+.disc.red{background:radial-gradient(circle at 35% 35%,#ff6666,#cc0000);box-shadow:0 0 12px rgba(255,0,0,0.4);}
+.disc.win{animation:winPulse 0.5s ease infinite alternate;}
+@keyframes winPulse{from{transform:scale(1);}to{transform:scale(1.1);box-shadow:0 0 20px gold;}}
+.c4-scores{display:flex;gap:30px;}
+.c4-score{text-align:center;}
+.c4-score-val{font-family:'Orbitron',monospace;font-size:1.5rem;font-weight:900;}
+.c4-score-lbl{font-family:'Share Tech Mono',monospace;font-size:0.7rem;letter-spacing:2px;color:var(--dim);}
+.c4-score.you .c4-score-val{color:#ffd700;}
+.c4-score.ai .c4-score-val{color:#ff4444;}
+.c4-reset{background:none;border:1px solid var(--border);border-radius:8px;padding:8px 24px;color:var(--dim);font-family:'Share Tech Mono',monospace;font-size:0.75rem;cursor:pointer;letter-spacing:2px;transition:all 0.2s;}
+.c4-reset:hover{border-color:var(--cyan);color:var(--cyan);}
+
+/* Scrollbar global */
+*::-webkit-scrollbar{width:6px;height:6px;}
+*::-webkit-scrollbar-track{background:transparent;}
+*::-webkit-scrollbar-thumb{background:rgba(0,255,255,0.2);border-radius:3px;}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<!-- ====== MAIN MENU ====== -->
+<div id="menu" class="screen active">
+  <div class="menu-inner">
+    <div class="logo">
+      <div class="logo-title">NEXUS GAMES</div>
+      <div class="logo-sub">▸ AI POWERED GAME HUB ◂</div>
+    </div>
+
+    <div class="api-panel">
+      <div class="model-row" style="margin-top:0">
+        <label>🤖 МОДЕЛЬ</label>
+        <select class="model-select" id="model-select">
+          <option value="deepseek/deepseek-r1:free">DeepSeek R1 (Free)</option>
+          <option value="meta-llama/llama-3.1-8b-instruct:free">Llama 3.1 8B (Free)</option>
+          <option value="google/gemma-2-9b-it:free">Gemma 2 9B (Free)</option>
+          <option value="mistralai/mistral-7b-instruct:free">Mistral 7B (Free)</option>
+          <option value="qwen/qwen-2-7b-instruct:free">Qwen 2 7B (Free)</option>
+        </select>
+        <button class="api-save" onclick="saveApiKey()">OK</button>
+      </div>
+      <div class="api-status ok" id="api-status">⚡ AI-чат активен — выбери модель и играй</div>
+    </div>
+
+    <div class="games-grid">
+      <div class="game-card" onclick="openGame('chess')">
+        <span class="game-icon">♟</span>
+        <div class="game-name">CHESS</div>
+        <div class="game-desc">Классические шахматы против AI. Советуйся с нейросетью в реальном времени.</div>
+      </div>
+      <div class="game-card" onclick="openGame('blackjack')">
+        <span class="game-icon">🃏</span>
+        <div class="game-name">BLACKJACK</div>
+        <div class="game-desc">Блэкджек с дилером. AI даст стратегические советы по каждой раздаче.</div>
+      </div>
+      <div class="game-card" onclick="openGame('c4')">
+        <span class="game-icon">🔴</span>
+        <div class="game-name">CONNECT FOUR</div>
+        <div class="game-desc">Четыре в ряд против умного AI. Попроси нейросеть разобрать позицию.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== CHESS SCREEN ====== -->
+<div id="chess-screen" class="screen game-screen">
+  <div class="game-main">
+    <div class="game-header">
+      <button class="back-btn" onclick="goMenu()">◂ MENU</button>
+      <div class="game-title" style="color:var(--cyan)">♟ CHESS</div>
+      <div class="status-bar" id="chess-status">Ваш ход (Белые)</div>
+    </div>
+    <div class="game-content">
+      <div class="chess-board-wrap">
+        <div class="chess-info">
+          <span>Вы: <b>Белые</b></span>
+          <span>AI: <b>Чёрные</b></span>
+          <span id="chess-move-count">Ход: <b>1</b></span>
+        </div>
+        <div class="board-container">
+          <div class="rank-labels" id="rank-labels"></div>
+          <div style="display:flex;flex-direction:column;gap:0">
+            <div id="chess-board"></div>
+            <div class="file-labels" id="file-labels"></div>
+          </div>
+        </div>
+        <div class="chess-msg" id="chess-msg"></div>
+        <div class="chess-controls">
+          <button class="ctrl-btn" onclick="initChess()">↺ НОВАЯ ИГРА</button>
+          <button class="ctrl-btn" onclick="askChessAI()">🤖 Спросить AI</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="chat-sidebar" id="chess-chat-sidebar">
+    <div class="chat-header">
+      <div class="chat-avatar">🤖</div>
+      <div><div class="chat-ai-name">NEXUS AI</div><div class="chat-ai-status">● ONLINE</div></div>
+    </div>
+    <div class="chat-msgs" id="chess-msgs"></div>
+    <div class="typing" id="chess-typing"><div class="typing-dots"><span></span><span></span><span></span></div></div>
+    <div class="chat-input-area">
+      <textarea class="chat-input" id="chess-chat-input" placeholder="Спроси совет по позиции..." rows="1" onkeydown="handleChatKey(event,'chess')"></textarea>
+      <button class="chat-send" onclick="sendChat('chess')">➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- ====== BLACKJACK SCREEN ====== -->
+<div id="blackjack-screen" class="screen game-screen">
+  <div class="game-main">
+    <div class="game-header">
+      <button class="back-btn" onclick="goMenu()">◂ MENU</button>
+      <div class="game-title" style="color:var(--magenta)">🃏 BLACKJACK</div>
+      <div class="status-bar" id="bj-status">Сделай ставку</div>
+    </div>
+    <div class="game-content">
+      <div class="bj-table">
+        <div class="bj-stats">
+          <div class="bj-stat"><div class="bj-stat-val" id="bj-balance">1000</div><div class="bj-stat-lbl">БАЛАНС</div></div>
+          <div class="bj-stat"><div class="bj-stat-val" id="bj-bet">0</div><div class="bj-stat-lbl">СТАВКА</div></div>
+          <div class="bj-stat"><div class="bj-stat-val" id="bj-wins">0</div><div class="bj-stat-lbl">ПОБЕД</div></div>
+        </div>
+        <div class="bj-hand-area">
+          <div class="bj-hand-label">ДИЛЕР — <span id="dealer-score">?</span></div>
+          <div class="bj-cards" id="dealer-cards"></div>
+        </div>
+        <div class="bj-divider"></div>
+        <div class="bj-hand-area">
+          <div class="bj-hand-label">ВЫ — <span id="player-score">0</span></div>
+          <div class="bj-cards" id="player-cards"></div>
+        </div>
+        <div class="bj-msg" id="bj-msg">Выберите ставку для начала</div>
+        <div class="bet-row" id="bet-row">
+          <button class="chip" onclick="addBet(5)">5</button>
+          <button class="chip" onclick="addBet(10)">10</button>
+          <button class="chip" onclick="addBet(25)">25</button>
+          <button class="chip" onclick="addBet(100)">100</button>
+        </div>
+        <div class="bj-controls">
+          <button class="bj-btn deal" id="bj-deal" onclick="bjDeal()">DEAL</button>
+          <button class="bj-btn hit" id="bj-hit" onclick="bjHit()" disabled>HIT</button>
+          <button class="bj-btn stand" id="bj-stand" onclick="bjStand()" disabled>STAND</button>
+          <button class="bj-btn" id="bj-clear" onclick="bjClearBet()" style="border-color:var(--dim);color:var(--dim)">CLEAR</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="chat-sidebar">
+    <div class="chat-header">
+      <div class="chat-avatar">🤖</div>
+      <div><div class="chat-ai-name">NEXUS AI</div><div class="chat-ai-status">● ONLINE</div></div>
+    </div>
+    <div class="chat-msgs" id="bj-msgs"></div>
+    <div class="typing" id="bj-typing"><div class="typing-dots"><span></span><span></span><span></span></div></div>
+    <div class="chat-input-area">
+      <textarea class="chat-input" id="bj-chat-input" placeholder="Спроси стратегию блэкджека..." rows="1" onkeydown="handleChatKey(event,'bj')"></textarea>
+      <button class="chat-send" onclick="sendChat('bj')">➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- ====== CONNECT FOUR SCREEN ====== -->
+<div id="c4-screen" class="screen game-screen">
+  <div class="game-main">
+    <div class="game-header">
+      <button class="back-btn" onclick="goMenu()">◂ MENU</button>
+      <div class="game-title" style="color:var(--gold)">🔴 CONNECT FOUR</div>
+      <div class="status-bar" id="c4-status-bar">Ваш ход</div>
+    </div>
+    <div class="game-content">
+      <div class="c4-wrap">
+        <div class="c4-scores">
+          <div class="c4-score you"><div class="c4-score-val" id="c4-your-score">0</div><div class="c4-score-lbl">ВЫ (🟡)</div></div>
+          <div class="c4-score ai"><div class="c4-score-val" id="c4-ai-score">0</div><div class="c4-score-lbl">AI (🔴)</div></div>
+        </div>
+        <div class="c4-status" id="c4-status">Ваш ход — кликни по столбцу</div>
+        <div class="c4-col-btns" id="c4-col-btns"></div>
+        <div id="c4-board"></div>
+        <div style="display:flex;gap:12px;margin-top:8px">
+          <button class="c4-reset" onclick="initC4()">↺ НОВАЯ ИГРА</button>
+          <button class="c4-reset" onclick="askC4AI()">🤖 Анализ позиции</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="chat-sidebar">
+    <div class="chat-header">
+      <div class="chat-avatar">🤖</div>
+      <div><div class="chat-ai-name">NEXUS AI</div><div class="chat-ai-status">● ONLINE</div></div>
+    </div>
+    <div class="chat-msgs" id="c4-msgs"></div>
+    <div class="typing" id="c4-typing"><div class="typing-dots"><span></span><span></span><span></span></div></div>
+    <div class="chat-input-area">
+      <textarea class="chat-input" id="c4-chat-input" placeholder="Спроси тактику игры..." rows="1" onkeydown="handleChatKey(event,'c4')"></textarea>
+      <button class="chat-send" onclick="sendChat('c4')">➤</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  GLOBAL STATE
+// ============================================================
+let apiKey = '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';
+let selectedModel = localStorage.getItem('nr_model') || 'deepseek/deepseek-r1:free';
+const chatHistories = { chess: [], bj: [], c4: [] };
+
+document.getElementById('model-select').value = selectedModel;
+
+function saveApiKey() {
+  selectedModel = document.getElementById('model-select').value;
+  localStorage.setItem('nr_model', selectedModel);
+  document.getElementById('api-status').textContent = '✓ Модель сохранена!';
+  document.getElementById('api-status').className = 'api-status ok';
+}
+
+function openGame(game) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById({chess:'chess-screen',blackjack:'blackjack-screen',c4:'c4-screen'}[game]).classList.add('active');
+  if (game === 'chess') initChess();
+  if (game === 'blackjack') initBlackjack();
+  if (game === 'c4') initC4();
+}
+function goMenu() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('menu').classList.add('active');
+}
+
+// ============================================================
+//  AI CHAT
+// ============================================================
+async function callAI(game, messages) {
+  if (!apiKey) { addMsg(game, 'ai', '⚠️ Укажи API-ключ OpenRouter в главном меню.'); return; }
+  selectedModel = document.getElementById('model-select').value || selectedModel;
+  showTyping(game, true);
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': location.origin,
+        'X-Title': 'Nexus Games AI'
+      },
+      body: JSON.stringify({ model: selectedModel, messages, max_tokens: 500 })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+    const reply = data.choices?.[0]?.message?.content || 'Нет ответа.';
+    addMsg(game, 'ai', reply);
+    chatHistories[game].push({ role: 'assistant', content: reply });
+  } catch(e) {
+    addMsg(game, 'ai', `❌ Ошибка: ${e.message}`);
+  } finally {
+    showTyping(game, false);
+  }
+}
+
+function addMsg(game, role, text) {
+  const container = document.getElementById(`${game}-msgs`);
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.innerHTML = `<div class="msg-sender">${role === 'ai' ? 'NEXUS AI' : 'ВЫ'}</div>${text}`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+  if (role !== 'ai') chatHistories[game].push({ role: 'user', content: text });
+}
+
+function showTyping(game, show) {
+  const t = document.getElementById(`${game}-typing`);
+  if (t) t.className = show ? 'typing show' : 'typing';
+}
+
+function handleChatKey(e, game) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(game); }
+}
+
+function sendChat(game) {
+  const input = document.getElementById(`${game}-chat-input`);
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  addMsg(game, 'user', text);
+  const sys = getChatSystem(game);
+  const msgs = [{ role: 'system', content: sys }, ...chatHistories[game]];
+  callAI(game, msgs);
+}
+
+function getChatSystem(game) {
+  if (game === 'chess') return `Ты — шахматный тренер ИИ в игре NEXUS GAMES. Отвечай кратко на русском языке. 
+Текущее состояние доски: ${getChessBoardText()}.
+Ход: ${chess.turn === 'white' ? 'Белых (игрок)' : 'Чёрных (AI)'}.
+Помогай игроку советами по тактике, стратегии и лучшим ходам. Не пиши длинные объяснения.`;
+  if (game === 'bj') return `Ты — эксперт по блэкджеку в игре NEXUS GAMES. Отвечай кратко на русском.
+Состояние: игрок имеет ${bjState.playerHand.map(c=>c.rank).join(',')} (${bjHandValue(bjState.playerHand)}), дилер показывает ${bjState.dealerHand[0]?.rank || '?'}.
+Давай советы по стратегии блэкджека: hit/stand и почему.`;
+  if (game === 'c4') return `Ты — стратег в игре "Четыре в ряд" (Connect Four) NEXUS GAMES. Отвечай кратко на русском.
+Текущая доска (0=пусто, Y=жёлтый/игрок, R=красный/AI):\n${getC4BoardText()}
+Помогай игроку найти лучший ход, объясняй тактику.`;
+  return 'Ты — игровой ИИ-помощник. Отвечай кратко на русском.';
+}
+
+// ============================================================
+//  CHESS ENGINE
+// ============================================================
+const CHESS_SYMBOLS = {
+  'P':'♙','N':'♘','B':'♗','R':'♖','Q':'♕','K':'♔',
+  'p':'♟','n':'♞','b':'♝','r':'♜','q':'♛','k':'♚'
+};
+const chess = {
+  board: [], selected: null, validMoves: [], turn: 'white',
+  gameOver: false, moveCount: 1, aiThinking: false,
+  isWhite: p => p && p === p.toUpperCase() && !/\s/.test(p),
+  isBlack: p => p && p === p.toLowerCase() && !/\s/.test(p),
+  isEnemy(p, c) { return c==='white' ? this.isBlack(p) : this.isWhite(p); },
+  isFriend(p, c) { return c==='white' ? this.isWhite(p) : this.isBlack(p); },
+  color(p) { return this.isWhite(p) ? 'white' : 'black'; }
+};
+
+function initChess() {
+  chess.board = [
+    ['r','n','b','q','k','b','n','r'],
+    ['p','p','p','p','p','p','p','p'],
+    ['','','','','','','',''],
+    ['','','','','','','',''],
+    ['','','','','','','',''],
+    ['','','','','','','',''],
+    ['P','P','P','P','P','P','P','P'],
+    ['R','N','B','Q','K','B','N','R']
+  ];
+  chess.selected = null; chess.validMoves = []; chess.turn = 'white';
+  chess.gameOver = false; chess.moveCount = 1; chess.aiThinking = false;
+  buildChessLabels();
+  renderChess();
+  setChessStatus('Ваш ход (Белые ♙)');
+  document.getElementById('chess-msg').textContent = '';
+  chatHistories.chess = [];
+  addMsg('chess','ai','Игра началась! Вы играете белыми. Спроси меня о дебютах, тактике или лучшем ходе.');
+}
+
+function buildChessLabels() {
+  const rl = document.getElementById('rank-labels');
+  const fl = document.getElementById('file-labels');
+  rl.innerHTML = '';
+  fl.innerHTML = '';
+  for(let i=8;i>=1;i--) { const s=document.createElement('span'); s.textContent=i; rl.appendChild(s); }
+  'abcdefgh'.split('').forEach(c => { const s=document.createElement('span'); s.textContent=c; fl.appendChild(s); });
+}
+
+function getChessMoves(board, row, col) {
+  const piece = board[row][col];
+  if (!piece) return [];
+  const color = chess.isWhite(piece) ? 'white' : 'black';
+  const moves = [];
+  const p = piece.toLowerCase();
+  const add = (r, c) => {
+    if (r<0||r>7||c<0||c>7) return false;
+    if (chess.isFriend(board[r][c], color)) return false;
+    moves.push([r, c]);
+    return !board[r][c];
+  };
+  if (p === 'p') {
+    const dir = color==='white'?-1:1;
+    const start = color==='white'?6:1;
+    if (row+dir>=0&&row+dir<=7&&!board[row+dir][col]) {
+      moves.push([row+dir,col]);
+      if (row===start&&!board[row+2*dir][col]) moves.push([row+2*dir,col]);
+    }
+    for(const dc of [-1,1]) {
+      const r=row+dir,c=col+dc;
+      if(r>=0&&r<=7&&c>=0&&c<=7&&chess.isEnemy(board[r][c],color)) moves.push([r,c]);
+    }
+  }
+  if (p==='n') {
+    for(const[dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) add(row+dr,col+dc);
+  }
+  if (p==='b'||p==='q') {
+    for(const[dr,dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) { let r=row+dr,c=col+dc; while(add(r,c)){r+=dr;c+=dc;} }
+  }
+  if (p==='r'||p==='q') {
+    for(const[dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]) { let r=row+dr,c=col+dc; while(add(r,c)){r+=dr;c+=dc;} }
+  }
+  if (p==='k') {
+    for(const[dr,dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]) add(row+dr,col+dc);
+  }
+  return moves;
+}
+
+function isInCheck(board, color) {
+  const king = color==='white'?'K':'k';
+  let kr=-1,kc=-1;
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(board[r][c]===king){kr=r;kc=c;}
+  if(kr===-1) return true;
+  const enemy = color==='white'?'black':'white';
+  for(let r=0;r<8;r++) {
+    for(let c=0;c<8;c++) {
+      const p=board[r][c];
+      if(!p||chess.color(p)!==enemy) continue;
+      if(getChessMoves(board,r,c).some(([mr,mc])=>mr===kr&&mc===kc)) return true;
+    }
+  }
+  return false;
+}
+
+function getLegalMoves(board, row, col) {
+  const piece = board[row][col];
+  const color = chess.isWhite(piece)?'white':'black';
+  return getChessMoves(board,row,col).filter(([r,c]) => {
+    const saved = board[r][c];
+    board[r][c] = piece; board[row][col] = '';
+    const inChk = isInCheck(board, color);
+    board[row][col] = piece; board[r][c] = saved;
+    return !inChk;
+  });
+}
+
+function applyMove(board, fr, fc, tr, tc) {
+  const piece = board[fr][fc];
+  board[tr][tc] = piece; board[fr][fc] = '';
+  if(piece==='P'&&tr===0) board[tr][tc]='Q';
+  if(piece==='p'&&tr===7) board[tr][tc]='q';
+}
+
+function hasAnyLegal(board, color) {
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) {
+    const p=board[r][c];
+    if(!p||chess.color(p)!==color) continue;
+    if(getLegalMoves(board,r,c).length>0) return true;
+  }
+  return false;
+}
+
+function chessAIMove() {
+  const board = chess.board;
+  const color = 'black';
+  const allMoves = [];
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) {
+    if(!board[r][c]||chess.color(board[r][c])!=='black') continue;
+    getLegalMoves(board,r,c).forEach(m => allMoves.push({fr:r,fc:c,tr:m[0],tc:m[1]}));
+  }
+  if(!allMoves.length) return;
+  const pieceVal = {p:1,n:3,b:3,r:5,q:9,k:0};
+  // Score: capture value + center control bonus
+  let scored = allMoves.map(m => {
+    const captured = board[m.tr][m.tc];
+    let score = captured ? (pieceVal[captured.toLowerCase()]||0)*10 : 0;
+    // Center bonus
+    const cr = Math.abs(m.tr-3.5), cc = Math.abs(m.tc-3.5);
+    score += (4 - cr - cc) * 0.5;
+    return { ...m, score };
+  });
+  scored.sort((a,b)=>b.score-a.score);
+  const topScore = scored[0].score;
+  const tops = scored.filter(m=>m.score>=topScore-1);
+  const chosen = tops[Math.floor(Math.random()*tops.length)];
+  applyMove(chess.board, chosen.fr, chosen.fc, chosen.tr, chosen.tc);
+}
+
+function renderChess() {
+  const boardEl = document.getElementById('chess-board');
+  boardEl.innerHTML = '';
+  const kingPos = {};
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) {
+    const p = chess.board[r][c];
+    if(p==='K') kingPos.white={r,c};
+    if(p==='k') kingPos.black={r,c};
+  }
+  for(let r=0;r<8;r++) {
+    for(let c=0;c<8;c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell ' + ((r+c)%2===0?'light':'dark');
+      const piece = chess.board[r][c];
+      if(piece) cell.textContent = CHESS_SYMBOLS[piece]||piece;
+      if(chess.selected&&chess.selected[0]===r&&chess.selected[1]===c) cell.classList.add('selected');
+      const isValid = chess.validMoves.some(([vr,vc])=>vr===r&&vc===c);
+      if(isValid) cell.classList.add(chess.board[r][c]?'valid-capture':'valid-move');
+      if(isInCheck(chess.board,'white')&&kingPos.white?.r===r&&kingPos.white?.c===c) cell.classList.add('in-check');
+      if(isInCheck(chess.board,'black')&&kingPos.black?.r===r&&kingPos.black?.c===c) cell.classList.add('in-check');
+      cell.onclick = () => chessClick(r, c);
+      boardEl.appendChild(cell);
+    }
+  }
+  document.getElementById('chess-move-count').innerHTML = `Ход: <b>${chess.moveCount}</b>`;
+}
+
+function chessClick(r, c) {
+  if(chess.gameOver||chess.turn!=='white'||chess.aiThinking) return;
+  const piece = chess.board[r][c];
+  if(chess.selected) {
+    const [sr,sc] = chess.selected;
+    const isValid = chess.validMoves.some(([vr,vc])=>vr===r&&vc===c);
+    if(isValid) {
+      applyMove(chess.board,sr,sc,r,c);
+      chess.selected=null; chess.validMoves=[];
+      chess.turn='black';
+      renderChess();
+      const wCheck=isInCheck(chess.board,'black');
+      if(!hasAnyLegal(chess.board,'black')) {
+        const msg = wCheck?'♟ Шах и мат! Вы победили! 🏆':'Пат! Ничья';
+        chess.gameOver=true;
+        document.getElementById('chess-msg').textContent=msg;
+        setChessStatus(msg);
+        return;
+      }
+      setChessStatus('Думаю...');
+      chess.aiThinking=true;
+      setTimeout(()=>{
+        chessAIMove();
+        chess.turn='white';
+        chess.moveCount++;
+        chess.aiThinking=false;
+        renderChess();
+        const bCheck=isInCheck(chess.board,'white');
+        if(!hasAnyLegal(chess.board,'white')) {
+          const msg=bCheck?'Шах и мат! AI победил!':'Пат! Ничья';
+          chess.gameOver=true;
+          document.getElementById('chess-msg').textContent=msg;
+          setChessStatus(msg);
+        } else {
+          setChessStatus(bCheck?'Шах! Защитите короля':'Ваш ход (Белые ♙)');
+          document.getElementById('chess-msg').textContent='';
+        }
+      }, 400);
+      return;
+    }
+  }
+  // Select new piece
+  if(piece&&chess.color(piece)==='white') {
+    chess.selected=[r,c];
+    chess.validMoves=getLegalMoves(chess.board,r,c);
+  } else {
+    chess.selected=null; chess.validMoves=[];
+  }
+  renderChess();
+}
+
+function setChessStatus(msg) { document.getElementById('chess-status').textContent=msg; }
+
+function getChessBoardText() {
+  return chess.board.map((row,i)=>`${8-i}: ${row.map(p=>p||'.').join(' ')}`).join('\n');
+}
+
+function askChessAI() {
+  const sys = getChatSystem('chess');
+  addMsg('chess','ai','Анализирую позицию...');
+  chatHistories.chess = [];
+  const msgs = [{role:'system',content:sys},{role:'user',content:`Проанализируй текущую позицию и посоветуй лучший ход для ${chess.turn==='white'?'белых (меня)':'чёрных (AI)'}. Доска:\n${getChessBoardText()}`}];
+  callAI('chess', msgs);
+}
+
+// ============================================================
+//  BLACKJACK
+// ============================================================
+const bjState = { deck:[], playerHand:[], dealerHand:[], balance:1000, bet:0, wins:0, phase:'bet' };
+const suits = ['♠','♥','♦','♣'];
+const ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+
+function buildDeck() {
+  const d=[];
+  for(const s of suits) for(const r of ranks) d.push({rank:r,suit:s,color:(s==='♥'||s==='♦')?'red':'black'});
+  return d;
+}
+function shuffle(d) { for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];} return d; }
+function bjCardVal(c) { if(c.rank==='A') return 11; if(['J','Q','K'].includes(c.rank)) return 10; return parseInt(c.rank); }
+function bjHandValue(hand) {
+  let val=0,aces=0;
+  for(const c of hand){val+=bjCardVal(c);if(c.rank==='A')aces++;}
+  while(val>21&&aces>0){val-=10;aces--;}
+  return val;
+}
+
+function initBlackjack() {
+  bjState.deck=shuffle(buildDeck());
+  bjState.playerHand=[]; bjState.dealerHand=[];
+  bjState.bet=0; bjState.phase='bet';
+  renderBJ(false);
+  bjUpdateStats();
+  bjMsg('Выберите ставку для начала игры');
+  chatHistories.bj=[];
+  addMsg('bj','ai','Блэкджек! Я подскажу оптимальную стратегию. Основное правило: всегда стой на 17+, тяни на 11 или меньше.');
+}
+
+function addBet(amount) {
+  if(bjState.phase!=='bet') return;
+  if(bjState.bet+amount>bjState.balance) return;
+  bjState.bet+=amount;
+  bjUpdateStats();
+  bjMsg(`Ставка: ${bjState.bet}. Нажми DEAL для раздачи.`);
+}
+
+function bjClearBet() { if(bjState.phase!=='bet') return; bjState.bet=0; bjUpdateStats(); bjMsg('Ставка сброшена'); }
+
+function bjDeal() {
+  if(bjState.bet===0){bjMsg('Сначала сделай ставку!');return;}
+  if(bjState.deck.length<15) bjState.deck=shuffle(buildDeck());
+  bjState.playerHand=[bjState.deck.pop(),bjState.deck.pop()];
+  bjState.dealerHand=[bjState.deck.pop(),bjState.deck.pop()];
+  bjState.phase='play';
+  renderBJ(true);
+  bjUpdateStats();
+  const pv=bjHandValue(bjState.playerHand);
+  if(pv===21){bjMsg('Блэкджек! 🎉');setTimeout(()=>bjEnd(true),700);}
+  else bjMsg('Ваш ход: Hit или Stand?');
+  document.getElementById('bj-deal').disabled=true;
+  document.getElementById('bj-hit').disabled=false;
+  document.getElementById('bj-stand').disabled=false;
+  document.getElementById('bj-status').textContent='Игра идёт';
+}
+
+function bjHit() {
+  if(bjState.phase!=='play') return;
+  bjState.playerHand.push(bjState.deck.pop());
+  renderBJ(true);
+  const pv=bjHandValue(bjState.playerHand);
+  document.getElementById('player-score').textContent=pv;
+  if(pv>21){bjMsg('Перебор! Вы проиграли 😞');bjEnd(false,true);}
+  else if(pv===21){bjMsg('21! Стоп!');bjStand();}
+  else bjMsg(`У вас ${pv}. Hit ещё или Stand?`);
+}
+
+function bjStand() {
+  if(bjState.phase!=='play') return;
+  bjState.phase='dealer';
+  document.getElementById('bj-hit').disabled=true;
+  document.getElementById('bj-stand').disabled=true;
+  renderBJ(false);
+  dealerPlay();
+}
+
+function dealerPlay() {
+  const dv=bjHandValue(bjState.dealerHand);
+  if(dv<17) {
+    bjState.dealerHand.push(bjState.deck.pop());
+    renderBJ(false);
+    setTimeout(dealerPlay,600);
+  } else {
+    bjEnd(false,false);
+  }
+}
+
+function bjEnd(blackjack=false,bust=false) {
+  bjState.phase='bet';
+  renderBJ(false);
+  const pv=bjHandValue(bjState.playerHand);
+  const dv=bjHandValue(bjState.dealerHand);
+  document.getElementById('dealer-score').textContent=dv;
+  let msg='';
+  if(bust){msg='Перебор! Вы проиграли! 💀';bjState.balance-=bjState.bet;}
+  else if(blackjack){msg='Блэкджек! +'+Math.floor(bjState.bet*1.5)+' 🎉';bjState.balance+=Math.floor(bjState.bet*1.5);bjState.wins++;}
+  else if(dv>21){msg='Дилер перебрал! Вы выиграли! 🏆';bjState.balance+=bjState.bet;bjState.wins++;}
+  else if(pv>dv){msg='Вы выиграли! 🏆';bjState.balance+=bjState.bet;bjState.wins++;}
+  else if(dv>pv){msg='Дилер выиграл! 💀';bjState.balance-=bjState.bet;}
+  else {msg='Ничья! Ставка возвращена.';}
+  bjState.bet=0;
+  bjMsg(msg);
+  bjUpdateStats();
+  document.getElementById('bj-deal').disabled=false;
+  document.getElementById('bj-status').textContent='Сделай ставку';
+  if(bjState.balance<=0){bjState.balance=1000;bjMsg(msg+' Баланс пополнен до 1000.');}
+}
+
+function renderBJ(hideDealer) {
+  const dc=document.getElementById('dealer-cards');
+  const pc=document.getElementById('player-cards');
+  dc.innerHTML=''; pc.innerHTML='';
+  bjState.dealerHand.forEach((c,i)=>{
+    const el=document.createElement('div');
+    if(hideDealer&&i>0){el.className='card back';el.innerHTML='<div style="color:rgba(0,255,255,0.3);font-size:2rem;margin:auto">🂠</div>';}
+    else{el.className='card '+c.color;el.innerHTML=`<div class="card-rank">${c.rank}</div><div class="card-suit">${c.suit}</div>`;}
+    dc.appendChild(el);
+  });
+  bjState.playerHand.forEach(c=>{
+    const el=document.createElement('div');
+    el.className='card '+c.color;
+    el.innerHTML=`<div class="card-rank">${c.rank}</div><div class="card-suit">${c.suit}</div>`;
+    pc.appendChild(el);
+  });
+  document.getElementById('player-score').textContent=bjHandValue(bjState.playerHand)||0;
+  document.getElementById('dealer-score').textContent=hideDealer?'?':bjHandValue(bjState.dealerHand);
+}
+
+function bjUpdateStats() {
+  document.getElementById('bj-balance').textContent=bjState.balance;
+  document.getElementById('bj-bet').textContent=bjState.bet;
+  document.getElementById('bj-wins').textContent=bjState.wins;
+}
+function bjMsg(t){document.getElementById('bj-msg').textContent=t;}
+
+// ============================================================
+//  CONNECT FOUR
+// ============================================================
+const C4_ROWS=6, C4_COLS=7;
+let c4 = { board:[], turn:'yellow', gameOver:false, yourScore:0, aiScore:0 };
+
+function initC4() {
+  c4.board = Array.from({length:C4_ROWS},()=>Array(C4_COLS).fill(0));
+  c4.turn='yellow'; c4.gameOver=false;
+  buildC4UI();
+  renderC4();
+  c4Status('Ваш ход — кликни по столбцу 🟡');
+  chatHistories.c4=[];
+  addMsg('c4','ai','Четыре в ряд! Контролируй центр — колонка 4 самая важная. Спроси меня о тактике!');
+}
+
+function buildC4UI() {
+  const btns=document.getElementById('c4-col-btns');
+  btns.innerHTML='';
+  for(let c=0;c<C4_COLS;c++){
+    const btn=document.createElement('button');
+    btn.className='c4-col-btn';btn.textContent='▼';
+    btn.onclick=()=>c4Drop(c);
+    btns.appendChild(btn);
+  }
+}
+
+function renderC4(winCells=[]) {
+  const board=document.getElementById('c4-board');
+  board.innerHTML='';
+  for(let r=0;r<C4_ROWS;r++) for(let c=0;c<C4_COLS;c++) {
+    const cell=document.createElement('div');cell.className='c4-cell';
+    const disc=document.createElement('div');
+    const v=c4.board[r][c];
+    disc.className='disc '+(v===0?'empty':v===1?'yellow':'red');
+    if(winCells.some(([wr,wc])=>wr===r&&wc===c)) disc.classList.add('win');
+    cell.appendChild(disc);board.appendChild(cell);
+  }
+  document.getElementById('c4-your-score').textContent=c4.yourScore;
+  document.getElementById('c4-ai-score').textContent=c4.aiScore;
+}
+
+function c4Drop(col) {
+  if(c4.gameOver||c4.turn!=='yellow') return;
+  const row=c4DropRow(col);
+  if(row===-1) return;
+  c4.board[row][col]=1; // yellow=1
+  const win=c4CheckWin(row,col);
+  renderC4(win||[]);
+  if(win.length){c4.yourScore++;renderC4(win);c4Status('🏆 Вы выиграли!');c4.gameOver=true;return;}
+  if(c4IsFull()){c4Status('Ничья!');c4.gameOver=true;return;}
+  c4.turn='red';c4Status('Думаю... 🔴');
+  setTimeout(()=>{
+    const aiCol=c4AI();
+    const aiRow=c4DropRow(aiCol);
+    if(aiRow!==-1){
+      c4.board[aiRow][aiCol]=2; // red=2
+      const aiWin=c4CheckWin(aiRow,aiCol);
+      renderC4(aiWin||[]);
+      if(aiWin.length){c4.aiScore++;renderC4(aiWin);c4Status('AI победил! 🔴');c4.gameOver=true;return;}
+    }
+    if(c4IsFull()){c4Status('Ничья!');c4.gameOver=true;return;}
+    c4.turn='yellow';c4Status('Ваш ход 🟡');
+  },500);
+}
+
+function c4DropRow(col) {
+  for(let r=C4_ROWS-1;r>=0;r--) if(c4.board[r][col]===0) return r;
+  return -1;
+}
+function c4IsFull() { return c4.board[0].every(v=>v!==0); }
+
+function c4CheckWin(row, col) {
+  const player=c4.board[row][col];
+  const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+  for(const[dr,dc] of dirs) {
+    const cells=[[row,col]];
+    for(const sign of [-1,1]) {
+      let r=row+dr*sign,c=col+dc*sign;
+      while(r>=0&&r<C4_ROWS&&c>=0&&c<C4_COLS&&c4.board[r][c]===player){cells.push([r,c]);r+=dr*sign;c+=dc*sign;}
+    }
+    if(cells.length>=4) return cells;
+  }
+  return [];
+}
+
+function c4Score(board, player) {
+  let score=0;
+  const opp=player===1?2:1;
+  // Center column bonus
+  for(let r=0;r<C4_ROWS;r++) if(board[r][3]===player) score+=3;
+  // Horizontal/vertical/diagonal windows
+  const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+  for(let r=0;r<C4_ROWS;r++) for(let c=0;c<C4_COLS;c++) {
+    for(const[dr,dc] of dirs) {
+      const window=[];
+      for(let k=0;k<4;k++){const nr=r+dr*k,nc=c+dc*k;if(nr<0||nr>=C4_ROWS||nc<0||nc>=C4_COLS)break;window.push(board[nr][nc]);}
+      if(window.length<4) continue;
+      const p=window.filter(v=>v===player).length;
+      const o=window.filter(v=>v===opp).length;
+      const e=window.filter(v=>v===0).length;
+      if(o===0){if(p===4)score+=1000;else if(p===3&&e===1)score+=5;else if(p===2&&e===2)score+=2;}
+      if(p===0&&o===3&&e===1) score-=4;
+    }
+  }
+  return score;
+}
+
+function c4Minimax(board, depth, alpha, beta, maximizing) {
+  const scores=[];
+  for(let c=0;c<C4_COLS;c++){
+    for(let r=C4_ROWS-1;r>=0;r--){if(board[r][c]===0){scores.push({r,c});break;}}
+  }
+  if(depth===0||scores.length===0) return {score:c4Score(board,2)};
+  if(maximizing) {
+    let best=-Infinity,bestCol=scores[0].c;
+    for(const{r,c} of scores){
+      board[r][c]=2;
+      const win=[];let r2=r,c2=c;
+      // quick win check
+      const w=c4QuickWin(board,r,c,2);
+      const val=w?10000+(depth):c4Minimax(board,depth-1,alpha,beta,false).score;
+      board[r][c]=0;
+      if(val>best){best=val;bestCol=c;}
+      alpha=Math.max(alpha,best);
+      if(beta<=alpha) break;
+    }
+    return {score:best,col:bestCol};
+  } else {
+    let best=Infinity,bestCol=scores[0].c;
+    for(const{r,c} of scores){
+      board[r][c]=1;
+      const w=c4QuickWin(board,r,c,1);
+      const val=w?-10000-(depth):c4Minimax(board,depth-1,alpha,beta,true).score;
+      board[r][c]=0;
+      if(val<best){best=val;bestCol=c;}
+      beta=Math.min(beta,best);
+      if(beta<=alpha) break;
+    }
+    return {score:best,col:bestCol};
+  }
+}
+
+function c4QuickWin(board,row,col) {
+  return c4CheckWinB(board,row,col).length>0;
+}
+function c4CheckWinB(board,row,col) {
+  const player=board[row][col];
+  const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+  for(const[dr,dc] of dirs) {
+    const cells=[[row,col]];
+    for(const sign of [-1,1]) {
+      let r=row+dr*sign,c=col+dc*sign;
+      while(r>=0&&r<C4_ROWS&&c>=0&&c<C4_COLS&&board[r][c]===player){cells.push([r,c]);r+=dr*sign;c+=dc*sign;}
+    }
+    if(cells.length>=4) return cells;
+  }
+  return [];
+}
+
+function c4AI() {
+  const boardCopy=c4.board.map(r=>[...r]);
+  const res=c4Minimax(boardCopy,5,-Infinity,Infinity,true);
+  return res.col!==undefined?res.col:Math.floor(Math.random()*C4_COLS);
+}
+
+function c4Status(msg){document.getElementById('c4-status').textContent=msg;document.getElementById('c4-status-bar').textContent=msg;}
+
+function getC4BoardText() {
+  return c4.board.map(r=>r.map(v=>v===0?'.':v===1?'Y':'R').join(' ')).join('\n');
+}
+function askC4AI() {
+  chatHistories.c4=[];
+  const sys=getChatSystem('c4');
+  const msgs=[{role:'system',content:sys},{role:'user',content:`Проанализируй текущую позицию и скажи лучший ход для меня (жёлтого). Доска:\n${getC4BoardText()}`}];
+  callAI('c4',msgs);
+}
+
+// ============================================================
+//  CHAT GENERAL SEND
+// ============================================================
+function sendChat(game) {
+  const input=document.getElementById(`${game==='bj'?'bj':game}-chat-input`);
+  const text=input.value.trim();
+  if(!text) return;
+  input.value='';
+  addMsg(game,'user',text);
+  const sys=getChatSystem(game);
+  const msgs=[{role:'system',content:sys},...chatHistories[game].slice(-10)];
+  callAI(game,msgs);
+}
+
+// Override addMsg to also track history properly
+const _origAddMsg = addMsg;
+
+// ============================================================
+//  INIT
+// ============================================================
+buildChessLabels();
+</script>
+</body>
+</html>
